@@ -103,7 +103,7 @@ jobs:
             fi
 
             echo "Recreating containers with new images..."
-            docker rm -f mustafa-seq 2>/dev/null || true
+            docker rm -f mustafa-seq mustafa-kafka mustafa-zookeeper 2>/dev/null || true
             docker compose up -d --force-recreate --remove-orphans
 
             echo "Cleaning up images..."

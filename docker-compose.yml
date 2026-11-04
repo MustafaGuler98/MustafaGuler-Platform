@@ -17,7 +17,10 @@ services:
       timeout: 5s
       retries: 5
 
+  # Event-driven messaging (Kafka & Zookeeper) is implemented and ready, but disabled by default to avoid unnecessary VPS RAM overhead.
+  # Enable when needed via: docker compose --profile messaging up -d (and set KAFKA_BOOTSTRAP_SERVERS=kafka:29092)
   zookeeper:
+    profiles: ["messaging"]
     image: confluentinc/cp-zookeeper:7.6.0
     container_name: mustafa-zookeeper
     environment:
@@ -31,6 +34,7 @@ services:
     restart: always
 
   kafka:
+    profiles: ["messaging"]
     image: confluentinc/cp-kafka:7.6.0
     container_name: mustafa-kafka
     depends_on:
@@ -78,6 +82,7 @@ services:
       - Frontend__BaseUrl=${FRONTEND_INTERNAL_URL}
       - Frontend__RevalidateSecret=${REVALIDATE_SECRET}
       - Seq__ServerUrl=${SEQ_SERVER_URL:-}
+      - Kafka__BootstrapServers=${KAFKA_BOOTSTRAP_SERVERS:-}
     volumes:
       - ./uploads:/app/wwwroot/uploads
       - static_files:/app/wwwroot/live-status

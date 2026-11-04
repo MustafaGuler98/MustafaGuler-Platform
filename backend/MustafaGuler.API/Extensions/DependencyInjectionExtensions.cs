@@ -101,10 +101,21 @@ namespace MustafaGuler.API.Extensions
             services.AddHostedService<MusicSyncBackgroundService>();
             services.AddHostedService<DeletedImagesCleanupService>();
 
-            // Kafka Services
-            services.AddScoped<IEmailQueueService, EmailQueueService>();
-            services.AddSingleton<IKafkaProducerService, KafkaProducerService>();
-            services.AddHostedService<EmailWorkerService>();
+            // Email & Messaging Services:
+            // Event-driven email delivery via Kafka (EmailQueueService + EmailWorkerService) is fully implemented,
+            // but disabled by default to avoid unnecessary VPS RAM overhead (~528MB) at current traffic scale.
+            // Set Kafka:BootstrapServers (e.g. "kafka:29092") to switch from direct SMTP delivery back to Kafka.
+            var kafkaBootstrapServers = configuration["Kafka:BootstrapServers"];
+            if (!string.IsNullOrWhiteSpace(kafkaBootstrapServers))
+            {
+                services.AddScoped<IEmailQueueService, EmailQueueService>();
+                services.AddSingleton<IKafkaProducerService, KafkaProducerService>();
+                services.AddHostedService<EmailWorkerService>();
+            }
+            else
+            {
+                services.AddScoped<IEmailQueueService, DirectEmailQueueService>();
+            }
 
             return services;
         }

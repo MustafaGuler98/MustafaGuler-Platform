@@ -19,7 +19,8 @@ The project operates as a **Monorepo**, managing both the .NET backend and Next.
 *   **Backend:** .NET 10, Onion Architecture, EF Core, AutoMapper, FluentValidation.
 *   **Frontend:** Next.js 15, TypeScript, Tailwind CSS, Shadcn/UI.
 *   **Database:** PostgreSQL.
-*   **Logging:** Serilog
+*   **Logging:** Serilog (Console & Async JSON File sinks; optional on-demand Seq integration via Docker Compose profile).
+*   **Messaging:** Event-driven email pipeline implemented with Apache Kafka & Zookeeper (`Confluent.Kafka`), with automatic fallback to direct SMTP (`MailKit`) when Kafka is disabled to conserve VPS RAM.
 *   **Infrastructure:** Docker, Nginx, Hetzner VPS.
 
 ---
