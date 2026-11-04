@@ -12,7 +12,16 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((context, configuration) =>
-    configuration.ReadFrom.Configuration(context.Configuration));
+{
+    configuration.ReadFrom.Configuration(context.Configuration);
+
+    // Seq is disabled by default to conserve VPS RAM; only register the sink when a URL is explicitly provided.
+    var seqServerUrl = context.Configuration["Seq:ServerUrl"];
+    if (!string.IsNullOrWhiteSpace(seqServerUrl))
+    {
+        configuration.WriteTo.Seq(seqServerUrl);
+    }
+});
 
 builder.Services.AddHttpContextAccessor();
 

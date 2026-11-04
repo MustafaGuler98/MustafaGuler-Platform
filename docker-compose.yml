@@ -77,6 +77,7 @@ services:
       - LastFm__Username=${LASTFM_USERNAME}
       - Frontend__BaseUrl=${FRONTEND_INTERNAL_URL}
       - Frontend__RevalidateSecret=${REVALIDATE_SECRET}
+      - Seq__ServerUrl=${SEQ_SERVER_URL:-}
     volumes:
       - ./uploads:/app/wwwroot/uploads
       - static_files:/app/wwwroot/live-status
@@ -132,11 +133,13 @@ services:
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
     restart: always
 
+  # Disabled by default to conserve VPS RAM. Enable on-demand via: docker compose --profile monitoring up -d
   seq:
+    profiles: ["monitoring"]
     image: datalust/seq:2024.3
     container_name: mustafa-seq
     environment:
-      - ACCEPT_EULA=${SEQ_ACCEPT_EULA}
+      - ACCEPT_EULA=${SEQ_ACCEPT_EULA:-Y}
     ports:
       - "5341:80"
     volumes:
