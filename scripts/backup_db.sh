@@ -1,7 +1,8 @@
 #!/bin/bash
+set -Eeuo pipefail
 
 # Configuration
-BACKUP_DIR="./backups"
+BACKUP_DIR="${BACKUP_DIR:-/srv/mustafaguler/backups}"
 CONTAINER_NAME="mustafa-prod-db"
 DB_USER="mustafa"
 DB_NAME="mustafa_platform"
@@ -23,7 +24,7 @@ fi
 
 # 2. Retention Policy (Delete backups older than 7 days)
 echo "[INFO] Cleaning up old backups..."
-find "$BACKUP_DIR" -type f -name "mustafa_backup_*.sql.gz" -mtime +7 -exec rm {} \;
+find "$BACKUP_DIR" -type f -name "mustafa_backup_*.sql.gz" -mtime +7 -delete
 echo "[INFO] Old backups cleaned."
 
 # 3. Size Check

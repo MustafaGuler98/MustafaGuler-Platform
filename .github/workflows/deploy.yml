@@ -1,4 +1,4 @@
-name: Deploy to Production (Hetzner)
+name: Deploy to Production (Hetzner CX33)
 
 on:
   push:
@@ -45,25 +45,29 @@ jobs:
           script: |
             set -Eeuo pipefail
 
-            APP_DIR="app"
+            APP_DIR="/srv/mustafaguler/app"
+            UPLOADS_DIR="/srv/mustafaguler/uploads"
+            LOGS_DIR="/srv/mustafaguler/logs"
             BRANCH="main"
-            WARMUP_BASE_URL="https://localhost"
+            REPO_URL="https://github.com/MustafaGuler98/MustafaGuler-Platform.git"
+            WARMUP_BASE_URL="http://127.0.0.1:3090"
 
-            if [ -d "app" ] && [ ! -d "app/.git" ]; then
-              rm -rf app
-            fi
+            mkdir -p "$APP_DIR" "$UPLOADS_DIR" "$LOGS_DIR"
 
-            if [ ! -d "app" ]; then
-              git clone -b "$BRANCH" https://github.com/MustafaGuler98/MustafaGuler-Platform.git "$APP_DIR"
+            # Preserve Ansible-managed /srv/mustafaguler/app ownership and permissions when initializing git.
+            if [ ! -d "$APP_DIR/.git" ]; then
+              git -C "$APP_DIR" init -b "$BRANCH"
+              git -C "$APP_DIR" remote add origin "$REPO_URL"
+            else
+              git -C "$APP_DIR" remote set-url origin "$REPO_URL"
             fi
 
             cd "$APP_DIR"
             git fetch --all --prune
             git reset --hard "origin/$BRANCH"
-            
+
             chmod +x ./scripts/backup_db.sh
-            mkdir -p logs
-            chmod 700 logs
+            chmod 700 "$LOGS_DIR"
 
             rm -f .env
             touch .env
@@ -93,29 +97,32 @@ jobs:
             printf "NEXT_PUBLIC_BACKEND_URL='%s'\n" "$NEXT_PUBLIC_BACKEND_URL" >> .env
             printf "REVALIDATE_SECRET='%s'\n" "$REVALIDATE_SECRET" >> .env
             printf "FRONTEND_INTERNAL_URL='http://frontend:3000'\n" >> .env
-            
-            
-            echo "Building images (attempt 1)..."
-            if ! docker compose build --pull; then
-              echo "Build failed. Running one-time builder cleanup and retry..."
-              docker builder prune -af
-              docker compose build --pull --no-cache
-            fi
+            printf "UPLOADS_DIR='%s'\n" "$UPLOADS_DIR" >> .env
+            printf "LOGS_DIR='%s'\n" "$LOGS_DIR" >> .env
 
-            echo "Recreating containers with new images..."
-            docker rm -f mustafa-seq mustafa-kafka mustafa-zookeeper 2>/dev/null || true
-            docker compose up -d --force-recreate --remove-orphans
+            # Serialize Docker builds and recreates across co-hosted CX33 workloads.
+            /usr/local/bin/cx33-application-lock run --timeout 1800 -- bash -Eeuo pipefail -c '
+              echo "Building images (attempt 1)..."
+              if ! docker compose build --pull; then
+                echo "Build failed. Running one-time builder cleanup and retry..."
+                docker builder prune -af
+                docker compose build --pull --no-cache
+              fi
 
-            echo "Cleaning up images..."
-            docker image prune -f
+              echo "Recreating containers with new images..."
+              docker compose up -d --force-recreate --remove-orphans
 
-            echo "Keeping build cache under 2GB..."
-            docker builder prune -f --keep-storage 2gb
+              echo "Cleaning up dangling images..."
+              docker image prune -f
+
+              echo "Keeping build cache under 2GB..."
+              docker builder prune -f --keep-storage 2gb
+            '
 
             echo "Waiting for services to become healthy..."
-            # Wait for API through Nginx (max 90 seconds)
-            for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
-              if curl -kfsS "$WARMUP_BASE_URL/api/articles" > /dev/null 2>&1; then
+            # Wait for API through loopback Nginx gateway (max 90 seconds)
+            for i in $(seq 1 18); do
+              if curl -fsS -H "Host: mustafaguler.me" "$WARMUP_BASE_URL/api/articles" > /dev/null 2>&1; then
                 echo "API is ready!"
                 break
               fi
@@ -129,9 +136,9 @@ jobs:
               sleep 5
             done
 
-            # Wait for frontend through Nginx (max 90 seconds)
-            for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
-              if curl -kfsS "$WARMUP_BASE_URL/" > /dev/null 2>&1; then
+            # Wait for frontend through loopback Nginx gateway (max 90 seconds)
+            for i in $(seq 1 18); do
+              if curl -fsS -H "Host: mustafaguler.me" "$WARMUP_BASE_URL/" > /dev/null 2>&1; then
                 echo "Frontend is ready!"
                 break
               fi
@@ -149,19 +156,19 @@ jobs:
             if ! docker compose exec -T frontend node -e "const secret = process.env.REVALIDATE_SECRET; if (!secret) { console.error('REVALIDATE_SECRET missing in frontend container'); process.exit(1); } const payload = JSON.stringify({ tags: ['articles', 'mindmap', 'activities'] }); const urls = ['http://127.0.0.1:3000/api/revalidate', 'http://frontend:3000/api/revalidate']; const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)); (async () => { for (let attempt = 1; attempt <= 8; attempt++) { for (const url of urls) { try { const res = await fetch(url, { method: 'POST', headers: { 'x-revalidate-secret': secret, 'content-type': 'application/json' }, body: payload }); const body = await res.text(); if (res.ok) { console.log('Revalidation OK:', url, body); process.exit(0); } console.error('Revalidation non-2xx:', url, res.status, body); } catch (err) { console.error('Revalidation request failed:', url, err && err.message ? err.message : err); } } await sleep(1000); } process.exit(1); })();"; then
               echo "Warning: tag revalidation request failed after retries. Continuing deploy."
             fi
-            
+
             echo "Warming up critical routes..."
             for route in / /about /blog /blog/timeline; do
-              curl -kfsS "$WARMUP_BASE_URL$route" > /dev/null
+              curl -fsS -H "Host: mustafaguler.me" "$WARMUP_BASE_URL$route" > /dev/null
               echo "Warmed: $route (pass 1)"
             done
-            
+
             sleep 2
-            
+
             for route in / /about /blog /blog/timeline; do
-              curl -kfsS "$WARMUP_BASE_URL$route" > /dev/null
+              curl -fsS -H "Host: mustafaguler.me" "$WARMUP_BASE_URL$route" > /dev/null
               echo "Warmed: $route (pass 2)"
             done
-            
+
             echo "Cache warm-up complete!"
             docker compose ps

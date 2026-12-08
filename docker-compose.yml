@@ -1,3 +1,12 @@
+name: mustafaguler
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "5"
+    compress: "true"
+
 services:
   db:
     image: postgres:15-alpine
@@ -10,7 +19,8 @@ services:
       - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -31,7 +41,8 @@ services:
       resources:
         limits:
           memory: 128m
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
 
   kafka:
     profiles: ["messaging"]
@@ -54,7 +65,8 @@ services:
       resources:
         limits:
           memory: 400m
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
 
   api:
     build:
@@ -84,13 +96,14 @@ services:
       - Seq__ServerUrl=${SEQ_SERVER_URL:-}
       - Kafka__BootstrapServers=${KAFKA_BOOTSTRAP_SERVERS:-}
     volumes:
-      - ./uploads:/app/wwwroot/uploads
+      - ${UPLOADS_DIR:-./uploads}:/app/wwwroot/uploads
       - static_files:/app/wwwroot/live-status
-      - ./logs:/app/logs
+      - ${LOGS_DIR:-./logs}:/app/logs
     depends_on:
       db:
         condition: service_healthy
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
 
   frontend:
     build:
@@ -108,7 +121,8 @@ services:
       - REVALIDATE_SECRET=${REVALIDATE_SECRET}
     volumes:
       - nextjs_image_cache_v2:/app/.next/cache/images
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
 
   nginx:
     build:
@@ -116,27 +130,15 @@ services:
       dockerfile: Dockerfile
     container_name: mustafa-prod-nginx
     ports:
-      - "80:80"
-      - "443:443"
-    command: "/bin/sh -c 'while :; do sleep 24h & wait $${!}; nginx -s reload; done & nginx -g \"daemon off;\"'"
+      - "127.0.0.1:3090:80"
     volumes:
-      - static_files:/usr/share/nginx/html/live-status
+      - static_files:/usr/share/nginx/html/live-status:ro
       - nginx_image_cache:/var/cache/nginx/images
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-      - /var/www/certbot:/var/www/certbot:ro
     depends_on:
       - frontend
       - api
-    restart: always
-
-  certbot:
-    image: certbot/certbot:latest
-    container_name: mustafa-prod-certbot
-    volumes:
-      - /etc/letsencrypt:/etc/letsencrypt
-      - /var/www/certbot:/var/www/certbot
-    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
 
   # Disabled by default to conserve VPS RAM. Enable on-demand via: docker compose --profile monitoring up -d
   seq:
@@ -146,10 +148,11 @@ services:
     environment:
       - ACCEPT_EULA=${SEQ_ACCEPT_EULA:-Y}
     ports:
-      - "5341:80"
+      - "127.0.0.1:5341:80"
     volumes:
       - seq_data:/data
-    restart: always
+    logging: *default-logging
+    restart: unless-stopped
 
 volumes:
   postgres_data:
