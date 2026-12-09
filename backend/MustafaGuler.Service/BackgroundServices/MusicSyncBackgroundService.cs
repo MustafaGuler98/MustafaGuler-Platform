@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using MustafaGuler.Core.Entities.Archives;
 using MustafaGuler.Core.Interfaces;
 using MustafaGuler.Core.Interfaces.Archives;
-using MustafaGuler.Core.DTOs.LastFm;
 using System;
 using System.Linq;
 using System.Threading;
@@ -54,12 +53,14 @@ namespace MustafaGuler.Service.BackgroundServices
                 if (stoppingToken.IsCancellationRequested) return;
 
                 // Prevent the widget from reverting to an old track when the current song is paused.
-                var liveResult = await lastFmService.GetRecentTracksAsync(limit: 1, from: null);
+                var liveResult = await lastFmService.GetRecentTracksAsync(limit: 1, cancellationToken: stoppingToken);
 
-                if (liveResult.IsSuccess && liveResult.Data?.RecentTracks?.Track != null)
+                // Avoid a second upstream call in a failed polling cycle.
+                if (!liveResult.IsSuccess) return;
+
+                if (liveResult.Data?.RecentTracks?.Track is { } liveTracks)
                 {
-                    var currentTrack = liveResult.Data.RecentTracks.Track.FirstOrDefault();
-                    await musicStatusService.UpdateLiveStatusAsync(currentTrack);
+                    await musicStatusService.UpdateLiveStatusAsync(liveTracks.FirstOrDefault());
                 }
 
                 if (stoppingToken.IsCancellationRequested) return;
@@ -77,11 +78,10 @@ namespace MustafaGuler.Service.BackgroundServices
                 }
 
                 int limit = 20;
-                var archiveResult = await lastFmService.GetRecentTracksAsync(limit, fromTimestamp);
+                var archiveResult = await lastFmService.GetRecentTracksAsync(limit, fromTimestamp, stoppingToken);
 
                 if (!archiveResult.IsSuccess || archiveResult.Data?.RecentTracks?.Track == null)
                 {
-                    _logger.LogWarning($"Last.fm Archive Sync Failed: {archiveResult.Message}");
                     return;
                 }
 
@@ -108,6 +108,10 @@ namespace MustafaGuler.Service.BackgroundServices
                         }
                     }
                 }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
             }
             catch (Exception ex)
             {

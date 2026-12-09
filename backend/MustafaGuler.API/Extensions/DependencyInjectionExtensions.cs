@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using MustafaGuler.Core.Interfaces;
 using MustafaGuler.Core.Interfaces.Archives;
 using MustafaGuler.Core.Interfaces.Archives.Providers;
@@ -57,7 +58,11 @@ namespace MustafaGuler.API.Extensions
             services.AddHttpClient<ILastFmService, LastFmService>(client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(10);
-            });
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("MustafaGuler.Platform/1.0 (+https://mustafaguler.me)");
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            // Last.fm credentials are in the query string, so log diagnostics in LastFmService.
+            .RemoveAllLoggers();
 
             // Cache
             services.AddHttpClient<ICacheInvalidationService, CacheInvalidationService>(client =>
