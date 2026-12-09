@@ -91,6 +91,7 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - LastFm__ApiKey=${LASTFM_APIKEY}
       - LastFm__Username=${LASTFM_USERNAME}
+      - LastFm__Enabled=${LASTFM_ENABLED:-false}
       - Frontend__BaseUrl=${FRONTEND_INTERNAL_URL}
       - Frontend__RevalidateSecret=${REVALIDATE_SECRET}
       - Seq__ServerUrl=${SEQ_SERVER_URL:-}
@@ -112,6 +113,7 @@ services:
       args:
         NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL}
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_ENABLE_MUSIC_WIDGET: ${NEXT_PUBLIC_ENABLE_MUSIC_WIDGET:-false}
         INTERNAL_API_URL: http://api:8080
     container_name: mustafa-prod-frontend
     environment:

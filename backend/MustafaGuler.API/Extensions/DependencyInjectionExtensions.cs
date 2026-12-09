@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using MustafaGuler.Core.DTOs.Settings;
 using MustafaGuler.Core.Interfaces;
 using MustafaGuler.Core.Interfaces.Archives;
 using MustafaGuler.Core.Interfaces.Archives.Providers;
@@ -54,7 +55,8 @@ namespace MustafaGuler.API.Extensions
             services.AddScoped<IMindmapService, MindmapService>();
 
             // Last Fm
-            services.Configure<MustafaGuler.Core.DTOs.Settings.LastFmSettings>(configuration.GetSection("LastFm"));
+            var lastFmSection = configuration.GetSection("LastFm");
+            services.Configure<LastFmSettings>(lastFmSection);
             services.AddHttpClient<ILastFmService, LastFmService>(client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(10);
@@ -103,8 +105,14 @@ namespace MustafaGuler.API.Extensions
             });
 
             // Background Services
-            services.AddHostedService<MusicSyncBackgroundService>();
             services.AddHostedService<DeletedImagesCleanupService>();
+
+            // Last.fm moved user.getrecenttracks behind Pro (error 33), so music sync is off by default.
+            // Set LastFm:Enabled=true with Last.fm Pro, or switch to a provider like ListenBrainz or Spotify.
+            if (lastFmSection.GetValue<bool>(nameof(LastFmSettings.Enabled)))
+            {
+                services.AddHostedService<MusicSyncBackgroundService>();
+            }
 
             // Email & Messaging Services:
             // Event-driven email delivery via Kafka (EmailQueueService + EmailWorkerService) is fully implemented,

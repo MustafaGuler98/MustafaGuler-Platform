@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Sparkles, Github, Linkedin } from "lucide-react";
 import { LastFmWidgetServer } from "@/components/shared/LastFmWidgetServer";
+import { IS_MUSIC_WIDGET_ENABLED } from "@/components/shared/lastfm-cache";
 import { MobileNav } from "@/components/mobile-nav";
 import { MindmapCarousel } from "./MindmapCarousel";
 import effectsStyles from "@/styles/effects.module.css";
@@ -69,7 +70,7 @@ export function HeroSection({ mindmapItems }: HeroSectionProps) {
                 {/* Right: Social + Contact */}
                 <div className="hidden md:flex flex-col items-end gap-5 pt-8">
                     <div className="flex items-center gap-12 pr-0">
-                        <LastFmWidgetServer />
+                        {IS_MUSIC_WIDGET_ENABLED && <LastFmWidgetServer />}
                         <div className="flex items-center gap-9">
                             <a href="https://www.linkedin.com/in/mustafaguler98" target="_blank" rel="noopener noreferrer"
                                 aria-label="LinkedIn profile"

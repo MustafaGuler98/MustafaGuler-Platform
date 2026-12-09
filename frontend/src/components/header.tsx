@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Sparkles, Github, Linkedin } from "lucide-react";
 import { LastFmWidget } from "@/components/shared/LastFmWidget";
+import { IS_MUSIC_WIDGET_ENABLED } from "@/components/shared/lastfm-cache";
 import { MobileNav } from "./mobile-nav";
 import { useScrollDirection } from "@/hooks/use-scroll-direction";
 import { cn } from "@/lib/utils";
@@ -30,11 +31,8 @@ export default function Header() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const isActive = (path: string) => pathname === path;
-
-  // Custom NavLink Component for RPG Style
-  const NavLink = ({ href, label }: { href: string; label: string }) => {
-    const active = isActive(href);
+  const renderNavLink = (href: string, label: string) => {
+    const active = pathname === href;
     return (
       <Link
         href={href}
@@ -103,10 +101,10 @@ export default function Header() {
 
         {/* --- CENTER: NAVIGATION (RPG STYLE) --- */}
         <nav className="hidden md:flex items-center gap-8 absolute left-1/2 -translate-x-1/2">
-          <NavLink href="/" label="PORTAL" />
-          <NavLink href="/blog" label="BLOG" />
-          <NavLink href="/blog/timeline" label="TIMELINE" />
-          <NavLink href="/about" label="ABOUT.ME" />
+          {renderNavLink("/", "PORTAL")}
+          {renderNavLink("/blog", "BLOG")}
+          {renderNavLink("/blog/timeline", "TIMELINE")}
+          {renderNavLink("/about", "ABOUT.ME")}
         </nav>
 
         {/* --- RIGHT: ACTIONS --- */}
@@ -117,7 +115,7 @@ export default function Header() {
 
             {/* Row 1: Last.fm Widget & Social Icons */}
             <div className="flex items-center gap-12 pr-0">
-              <LastFmWidget />
+              {IS_MUSIC_WIDGET_ENABLED && <LastFmWidget />}
 
               <div className="flex items-center gap-9">
                 <Link

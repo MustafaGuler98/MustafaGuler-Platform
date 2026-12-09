@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Menu, Github, Linkedin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { LastFmDeferredWidget } from "@/components/shared/LastFmDeferredWidget";
+import { IS_MUSIC_WIDGET_ENABLED } from "@/components/shared/lastfm-cache";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,7 @@ export function MobileNav() {
     const [open, setOpen] = useState(false);
     const pathname = usePathname();
 
-    const NavLink = ({ href, label }: { href: string; label: string }) => {
+    const renderNavLink = (href: string, label: string) => {
         const isActive = pathname === href;
         return (
             <Link
@@ -60,18 +61,19 @@ export function MobileNav() {
 
                 {/* Navigation Links */}
                 <div className="flex-1 overflow-y-auto py-6 flex flex-col gap-1">
-                    <NavLink href="/" label="PORTAL" />
-                    <NavLink href="/blog" label="BLOG" />
-                    <NavLink href="/blog/timeline" label="TIMELINE" />
-                    <NavLink href="/about" label="ABOUT.ME" />
+                    {renderNavLink("/", "PORTAL")}
+                    {renderNavLink("/blog", "BLOG")}
+                    {renderNavLink("/blog/timeline", "TIMELINE")}
+                    {renderNavLink("/about", "ABOUT.ME")}
                 </div>
 
                 {/* Footer Actions */}
                 <div className="p-6 border-t border-white/5 flex flex-col gap-6">
-                    {/* Music Widget */}
-                    <div className="flex justify-center scale-90">
-                        <LastFmDeferredWidget />
-                    </div>
+                    {IS_MUSIC_WIDGET_ENABLED && (
+                        <div className="flex justify-center scale-90">
+                            <LastFmDeferredWidget />
+                        </div>
+                    )}
 
                     {/* Socials */}
                     <div className="flex items-center justify-center gap-8">
